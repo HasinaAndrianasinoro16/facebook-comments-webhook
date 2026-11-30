@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 VERIFY_TOKEN = os.getenv("FACEBOOK_VERIFY_TOKEN", "")
 APP_SECRET = os.getenv("FACEBOOK_APP_SECRET", "")

@@ -24,6 +24,12 @@ CREATE TABLE fb_webhook_feed (
     promotion_status  VARCHAR2(20)
 );
 
+create table fb_reactions (
+    id_reaction NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    comment_id varchar(200),
+    reactions varchar(200)
+);
+
 CREATE TABLE fb_com_manager (
     id_com NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_event NUMBER NOT NULL,

@@ -3,7 +3,7 @@ CREATE TABLE fb_webhook_feed (
     id_event          NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     object_type       VARCHAR2(20),      -- "object" (page)
     entry_id          VARCHAR2(30),      -- id de la page
-    descriptions      CLOB,
+    descriptions      VARCHAR(200),
     entry_time        NUMBER(12),        -- epoch (secondes)
     entry_time_dt     TIMESTAMP,         -- epoch converti (UTC)
     field_name        VARCHAR2(20),      -- "field" (feed)

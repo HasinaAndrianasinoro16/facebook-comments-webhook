@@ -6,8 +6,6 @@ CREATE TABLE publication (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP,
     deleted_at TIMESTAMP,
-    created_by VARCHAR2(100),
-    updated_by VARCHAR2(100),
     versions NUMBER DEFAULT 1,
 
     CONSTRAINT uk_publication_externe
@@ -23,7 +21,6 @@ CREATE TABLE commentaire (
     statut VARCHAR2(50) DEFAULT 'CREER',
     id_com VARCHAR2(100),
     proposition_reponse CLOB,
-    explication_proposition CLOB,
     categorie VARCHAR2(200),
     urgence VARCHAR2(50),
     sentiment VARCHAR2(50),

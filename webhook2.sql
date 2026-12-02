@@ -62,3 +62,26 @@ CREATE TABLE reaction (
 --  'EN_ATTENTE_REPONSE',
 --  'ERREUR_REPONSE',
 --  'REPONDU'
+
+CREATE OR REPLACE VIEW v_commentaires_a_traiter AS
+SELECT
+    c.id                  AS comment_id,
+    c.publication_id      AS publication_id,
+    c.id_com              AS id_com,
+    c.contenu             AS contenu,
+    c.statut              AS statut,
+    c.created_at          AS created_at,
+    p.id_pub              AS id_pub,
+    p.source              AS source,
+    p.descriptions        AS publication_description,
+    (SELECT COUNT(*)
+       FROM reaction r
+      WHERE r.id_commentaire = c.id
+        AND r.deleted_at IS NULL) AS nb_reactions
+FROM commentaire c
+JOIN publication p
+    ON p.id = c.publication_id
+WHERE c.statut IN ('CREE', 'CREER')
+  AND c.deleted_at IS NULL
+  AND p.deleted_at IS NULL
+  AND c.contenu IS NOT NULL;

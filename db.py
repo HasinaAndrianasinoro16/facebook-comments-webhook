@@ -4,9 +4,33 @@ from contextlib import contextmanager
 
 import oracledb
 
-from config import DB_PASSWORD, DB_POOL_MAX, DB_URL, DB_USERNAME
+from config import (
+    DB_HOST,
+    DB_PASSWORD,
+    DB_POOL_MAX,
+    DB_PORT,
+    DB_SERVICE_NAME,
+    DB_URL,
+    DB_USERNAME,
+)
 
 logger = logging.getLogger("facebook_webhook")
+
+# --- Activation du mode Thick pour supporter les anciens vérificateurs de mot de passe ---
+# Décommentez et ajustez le chemin si nécessaire.
+# Vous pouvez aussi utiliser la variable d'environnement ORACLE_CLIENT_LIB_DIR.
+import os
+INSTANT_CLIENT_DIR = os.getenv("ORACLE_CLIENT_LIB_DIR", r"C:\Oracle\instantclient_19_29")
+
+try:
+    oracledb.init_oracle_client(lib_dir=INSTANT_CLIENT_DIR)
+    logger.info("Mode Thick activé avec les bibliothèques clientes Oracle.")
+except Exception as e:
+    logger.warning(
+        "Impossible d'activer le mode Thick (%s). "
+        "Le mode Thin sera utilisé et risque d'échouer avec DPY-3015.", e
+    )
+# ------------------------------------------------------------------------------------------
 
 # jdbc:oracle:thin:@//hôte:port/SERVICE   ou   jdbc:oracle:thin:@hôte:port:SID
 _JDBC = re.compile(
@@ -17,17 +41,27 @@ _JDBC = re.compile(
 _pool = None
 
 
+def _build_dsn() -> str:
+    """Construit le DSN à partir des variables DB_HOST/DB_PORT/DB_SERVICE_NAME."""
+    if DB_HOST and DB_SERVICE_NAME:
+        return oracledb.makedsn(
+            DB_HOST,
+            int(DB_PORT),
+            service_name=DB_SERVICE_NAME,
+        )
+    return parse_db_url(DB_URL)
+
+
 def parse_db_url(url: str) -> str:
     """Transforme l'URL JDBC du .env en adresse utilisable par python-oracledb."""
     url = url.strip()
     match = _JDBC.match(url)
     if not match:
-        return url  # déjà de la forme hôte:port/SERVICE
-
+        return url
     host, port, name = match["host"], int(match["port"]), match["name"]
     if match["sep"] == "/":
-        return f"{host}:{port}/{name}"          # nom de service
-    return oracledb.makedsn(host, port, sid=name)  # ancien format avec SID
+        return f"{host}:{port}/{name}"
+    return oracledb.makedsn(host, port, sid=name)
 
 
 def _get_pool():
@@ -36,7 +70,7 @@ def _get_pool():
         _pool = oracledb.create_pool(
             user=DB_USERNAME,
             password=DB_PASSWORD,
-            dsn=parse_db_url(DB_URL),
+            dsn=_build_dsn(),
             min=1,
             max=DB_POOL_MAX,
             increment=1,

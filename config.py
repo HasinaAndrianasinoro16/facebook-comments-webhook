@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 
 def _number(name: str, default, cast=int):
@@ -29,9 +29,20 @@ PAGE_ACCESS_TOKEN = os.getenv("FACEBOOK_PAGE_TOKEN", "")
 GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v27.0")
 
 # --- Base de données Oracle (mêmes variables que l'autre application) ------------------
-DB_URL = os.getenv("DB_URL", "")
+DB_HOST = os.getenv("DB_HOST", "").strip()
+DB_PORT = os.getenv("DB_PORT", "1521").strip()
+DB_SERVICE_NAME = os.getenv("DB_SERVICE_NAME", "").strip()
+
 DB_USERNAME = os.getenv("DB_USERNAME", "")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+
+# DSN reconstruit : "hôte:port/service" (format accepté par python-oracledb)
+if DB_HOST and DB_SERVICE_NAME:
+    DB_URL = f"{DB_HOST}:{DB_PORT}/{DB_SERVICE_NAME}"
+else:
+    # Compatibilité avec l'ancienne variable DB_URL (format JDBC accepté aussi)
+    DB_URL = os.getenv("DB_URL", "")
+
 DB_ENABLED = bool(DB_URL and DB_USERNAME and DB_PASSWORD)
 DB_POOL_MAX = _number("DB_POOL_MAX", 4)
 
@@ -78,4 +89,4 @@ def validate_config() -> None:
     if not PAGE_ACCESS_TOKEN:
         log.warning("FACEBOOK_PAGE_TOKEN absent : le texte des commentaires ne sera pas récupéré.")
     if not DB_ENABLED:
-        log.warning("DB_URL, DB_USERNAME ou DB_PASSWORD absent : la base de données n'est pas alimentée.")
+        log.warning("DB_HOST/DB_SERVICE_NAME, DB_USERNAME ou DB_PASSWORD absent : la base de données n'est pas alimentée.")

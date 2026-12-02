@@ -1,3 +1,5 @@
+"""Extraction des événements utiles depuis le payload envoyé par Facebook."""
+
 from config import ALLOWED_VERBS, POST_ITEMS
 
 

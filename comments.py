@@ -29,7 +29,7 @@ async def process_comments(payload: dict) -> None:
     if not records:
         return
 
-    # 1. Fichier JSONL (uniquement pour les commentaires, comme avant)
+    # 1. Fichier JSONL (uniquement pour les commentaires)
     comment_records = [r for r in records if r["kind"] == "comment"]
     if WRITE_JSONL and comment_records:
         try:
@@ -47,11 +47,13 @@ async def process_comments(payload: dict) -> None:
 
 
 def _write_to_db(batch: dict) -> None:
-    logger.info("Batch à écrire : events=%s, publications=%s, comments=%s, reactions=%s",
-                batch.get("events"),
-                len(batch.get("publications", [])),
-                len(batch.get("comments", [])),
-                len(batch.get("reactions", [])))
+    logger.info(
+        "Batch à écrire : events=%s, publications=%s, comments=%s, reactions=%s",
+        batch.get("events"),
+        len(batch.get("publications", [])),
+        len(batch.get("comments", [])),
+        len(batch.get("reactions", [])),
+    )
     with connection() as conn:
         counts = write_batch(conn, batch)
         conn.commit()
@@ -82,10 +84,16 @@ def _records_to_batch(records: list[dict]) -> dict:
 
         # --- Commentaire ---
         if kind == "comment" and post_id:
+            author = _format_author(rec.get("sender_name"), rec.get("sender_id"))
+            if not author:
+                logger.warning(
+                    "Commentaire %s sans auteur (sender_name=%r, sender_id=%r)",
+                    rec.get("comment_id"), rec.get("sender_name"), rec.get("sender_id"),
+                )
             comments.append({
                 "id_com": rec["comment_id"][:100],
                 "id_pub": post_id[:255],
-                "author": _format_author(rec.get("sender_name"), rec.get("sender_id")),
+                "author": author,
                 "contenu": rec.get("message"),
                 "deleted": deleted,
             })
@@ -94,7 +102,10 @@ def _records_to_batch(records: list[dict]) -> dict:
         elif kind == "reaction" and rec.get("comment_id"):
             author = _format_author(rec.get("sender_name"), rec.get("sender_id"))
             if not author:
-                # Sans auteur, impossible de respecter la contrainte (commentaire, auteur)
+                logger.warning(
+                    "Réaction sans auteur sur commentaire %s (sender_name=%r, sender_id=%r)",
+                    rec.get("comment_id"), rec.get("sender_name"), rec.get("sender_id"),
+                )
                 continue
             reaction = (rec.get("reaction_type") or "").upper()[:100] or None
             reactions.append({
@@ -127,28 +138,36 @@ async def _enrich(value: dict) -> dict:
     attachment = None
     post_message = None
 
-    # Pour un commentaire : compléter message/attachment via l'API Graph si absents
-    if kind == "comment" and message is None and verb != "remove":
+    # L'auteur a déjà été extrait par extractor.py (champs plats sender_id / sender_name)
+    sender_id = value.get("sender_id")
+    sender_name = value.get("sender_name")
+
+    # Compléter via l'API Graph si le texte ou l'auteur manque
+    if kind == "comment" and verb != "remove" and (message is None or sender_name is None):
         details = await fetch_comment(comment_id)
         if details:
-            message = details.get("message")
+            if message is None:
+                message = details.get("message")
             attachment = details.get("attachment")
+            if sender_name is None:
+                from_data = details.get("from") or {}
+                sender_id = sender_id or from_data.get("id")
+                sender_name = sender_name or from_data.get("name")
 
-    # Pour un commentaire : récupérer la description de la publication
+    # Récupérer la description de la publication
     if kind == "comment" and verb != "remove":
         post = await fetch_post(value.get("post_id"))
         if post:
             post_message = post.get("message")
 
-    sender = value.get("from") or {}
     return {
         "kind": kind,
         "comment_id": comment_id,
         "post_id": value.get("post_id"),
         "post_message": post_message,
         "parent_id": value.get("parent_id"),
-        "sender_id": sender.get("id"),
-        "sender_name": sender.get("name"),
+        "sender_id": sender_id,
+        "sender_name": sender_name,
         "message": message,
         "attachment": attachment,
         "reaction_type": value.get("reaction_type"),

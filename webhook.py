@@ -43,7 +43,7 @@ async def receive_webhook(request: Request, background_tasks: BackgroundTasks):
     # 2. Récupération du texte des commentaires, après la réponse à Facebook
     try:
         payload = json.loads(raw_body)
-        logger.info("Payload reçu : %s", json.dumps(payload, indent=2, ensure_ascii=False)[:2000])
+        # logger.info("Payload reçu : %s", json.dumps(payload, indent=2, ensure_ascii=False)[:2000])
     except ValueError:
         payload = None
 

@@ -1,6 +1,9 @@
 """Extraction des événements utiles depuis le payload envoyé par Facebook."""
 
 from config import ALLOWED_VERBS, POST_ITEMS
+import logging
+
+logger = logging.getLogger("facebook_webhook")
 
 
 def _normalize(value: dict) -> dict | None:
@@ -13,6 +16,9 @@ def _normalize(value: dict) -> dict | None:
     item = value.get("item")
     post_id = value.get("post_id")
     sender = value.get("from") or {}
+    
+    logger.info("_normalize: item=%s, verb=%s, comment_id=%s, from=%r",
+                item, verb, value.get("comment_id"), value.get("from"))
 
     base = {
         "verb": verb,

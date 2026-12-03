@@ -39,6 +39,7 @@ UPDATE_COMMENT = f"""
 UPDATE commentaire
 SET versions   = CASE WHEN contenu IS NULL THEN versions ELSE versions + 1 END,
     updated_at = CASE WHEN contenu IS NULL THEN updated_at ELSE CURRENT_TIMESTAMP END,
+    created_by = CASE WHEN created_by IS NULL THEN :author ELSE created_by END,
     updated_by = CASE WHEN contenu IS NULL THEN updated_by ELSE :author END,
     statut     = CASE WHEN contenu IS NOT NULL AND statut IN ({REPROCESS_STATUSES})
                       THEN 'CREE' ELSE statut END,

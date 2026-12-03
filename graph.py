@@ -11,7 +11,7 @@ logger = logging.getLogger("facebook_webhook")
 
 GRAPH_URL = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
 POST_FIELDS = "message"
-COMMENT_FIELDS = "message,attachment"
+COMMENT_FIELDS = "message,attachment,from"
 
 # Erreurs temporaires et limites de débit : on réessaie. Jeton refusé : inutile de réessayer.
 TRANSIENT_CODES = {1, 2, 4, 17, 32, 341, 368, 613}

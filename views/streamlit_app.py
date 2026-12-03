@@ -46,24 +46,30 @@ def load_publications(limit: int = 500) -> pd.DataFrame:
 
 @st.cache_data(ttl=30)
 def load_comments(limit: int = 500) -> pd.DataFrame:
-    with connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT c.id, c.id_com, p.id_pub, c.created_by, c.updated_by,
-                       c.statut, c.contenu, c.versions,
-                       c.created_at, c.updated_at, c.deleted_at
-                FROM commentaire c
-                JOIN publication p ON p.id = c.publication_id
-                ORDER BY c.created_at DESC
-                FETCH FIRST :n ROWS ONLY
-                """,
-                {"n": limit},
-            )
-            rows = cur.fetchall()
-            cols = [d[0].lower() for d in cur.description]
-    return pd.DataFrame(rows, columns=cols)
-
+    for attempt in range(2):
+        try:
+            with connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT c.id, c.id_com, p.id_pub, c.created_by, c.updated_by,
+                               c.statut, c.contenu, c.versions,
+                               c.created_at, c.updated_at, c.deleted_at
+                        FROM commentaire c
+                        JOIN publication p ON p.id = c.publication_id
+                        ORDER BY c.created_at DESC
+                        FETCH FIRST :n ROWS ONLY
+                        """,
+                        {"n": limit},
+                    )
+                    rows = cur.fetchall()
+                    cols = [d[0].lower() for d in cur.description]
+            return pd.DataFrame(rows, columns=cols)
+        except oracledb.InterfaceError as exc:
+            if attempt == 0 and "DPY-1001" in str(exc):
+                continue  # retente une fois avec une nouvelle connexion du pool
+            raise
+    return pd.DataFrame()
 
 @st.cache_data(ttl=30)
 def load_reactions(limit: int = 500) -> pd.DataFrame:
@@ -121,6 +127,8 @@ def main() -> None:
     try:
         with connection() as conn:
             version = conn.version
+            # Force un ping complet
+            conn.ping()
         st.success(f"Connexion Oracle OK (version {version})")
     except Exception as exc:
         st.error(f"Connexion Oracle impossible : {exc}")

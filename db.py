@@ -3,6 +3,7 @@ import re
 from contextlib import contextmanager
 
 import oracledb
+oracledb.defaults.fetch_lobs = False
 
 from config import (
     DB_HOST,
@@ -74,6 +75,8 @@ def _get_pool():
             min=1,
             max=DB_POOL_MAX,
             increment=1,
+            ping_interval=30,     # Vérifie la connexion si inactive depuis 30s
+            ping_timeout=5000,
         )
     return _pool
 

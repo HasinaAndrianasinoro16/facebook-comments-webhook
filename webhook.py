@@ -1,6 +1,7 @@
 """Routes du webhook Facebook."""
 
 import json
+import logging
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -11,7 +12,7 @@ from security import verify_signature, verify_token
 from storage import dump_raw
 
 router = APIRouter(prefix="/webhook/facebook", tags=["facebook"])
-
+logger = logging.getLogger("facebook_webhook")
 
 @router.get("")
 def verify_webhook(
@@ -42,6 +43,7 @@ async def receive_webhook(request: Request, background_tasks: BackgroundTasks):
     # 2. Récupération du texte des commentaires, après la réponse à Facebook
     try:
         payload = json.loads(raw_body)
+        logger.info("Payload reçu : %s", json.dumps(payload, indent=2, ensure_ascii=False)[:2000])
     except ValueError:
         payload = None
 

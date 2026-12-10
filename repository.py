@@ -7,8 +7,8 @@ REPROCESS_STATUSES = "'CREE', 'CREER', 'PROPOSITION_REPONSE', 'ERREUR_LLM'"
 
 # ----------------------------------------------------------------------------- publication
 INSERT_PUBLICATION = """
-INSERT INTO publication (id_pub, source)
-SELECT :id_pub, :source FROM dual
+INSERT INTO publication (id_pub, source, updated_at)
+SELECT :id_pub, :source, CURRENT_TIMESTAMP FROM dual
 WHERE NOT EXISTS (SELECT 1 FROM publication p WHERE p.id_pub = :id_pub)
 """
 
@@ -29,8 +29,8 @@ WHERE id_pub = :id_pub AND deleted_at IS NULL
 
 # ----------------------------------------------------------------------------- commentaire
 INSERT_COMMENT = """
-INSERT INTO commentaire (publication_id, created_by, updated_by, statut, id_com)
-SELECT p.id, :author, :author, 'CREE', :id_com FROM publication p
+INSERT INTO commentaire (publication_id, created_by, updated_by, statut, id_com, updated_at)
+SELECT p.id, :author, :author, 'CREE', :id_com, CURRENT_TIMESTAMP FROM publication p
 WHERE p.id_pub = :id_pub
   AND NOT EXISTS (SELECT 1 FROM commentaire c WHERE c.id_com = :id_com)
 """
@@ -71,8 +71,8 @@ FETCH FIRST :max_rows ROWS ONLY
 
 # ----------------------------------------------------------------------------- reaction
 INSERT_REACTION = """
-INSERT INTO reaction (id_commentaire, reaction, created_by)
-SELECT c.id, :reaction, :author FROM commentaire c
+INSERT INTO reaction (id_commentaire, reaction, created_by, updated_at)
+SELECT c.id, :reaction, :author, CURRENT_TIMESTAMP FROM commentaire c
 WHERE c.id_com = :id_com
   AND NOT EXISTS (SELECT 1 FROM reaction r WHERE r.id_commentaire = c.id AND r.created_by = :author)
 """

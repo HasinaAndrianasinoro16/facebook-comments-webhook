@@ -77,8 +77,11 @@ def _records_to_batch(records: list[dict]) -> dict:
                 "id_pub": post_id[:255],
                 "source": SOURCE_NAME,
                 "descriptions": rec.get("post_message"),
-                "deleted": deleted,
+                "deleted": False,
             })
+            # Seul un événement de publication peut supprimer une publication
+            if kind == "post" and deleted:
+                info["deleted"] = True
             if rec.get("post_message") and not info["descriptions"]:
                 info["descriptions"] = rec["post_message"]
 
@@ -133,10 +136,11 @@ async def _enrich(value: dict) -> dict:
     """Récupère le texte du commentaire et la description de la publication si absents."""
     kind = value.get("kind", "comment")
     verb = value["verb"]
-    comment_id = str(value["comment_id"])
+    comment_id = str(value["comment_id"]) if value.get("comment_id") else None
     message = value.get("message")
     attachment = None
-    post_message = None
+    # Pour un événement de publication, le texte reçu est la description de la publication
+    post_message = message if kind == "post" else None
 
     # L'auteur a déjà été extrait par extractor.py (champs plats sender_id / sender_name)
     sender_id = value.get("sender_id")

@@ -1,222 +1,182 @@
-# Facebook Webhook – Guide de démarrage
+# Facebook Comments Webhook → Oracle
 
-## 1. Présentation
+Service FastAPI qui reçoit les événements d'une Page Facebook (commentaires et réactions aux commentaires), conserve la requête brute, complète les informations manquantes via l'API Graph, puis les enregistre dans une base Oracle. Une interface Streamlit permet de consulter les données.
 
-Cette application utilise **Python et FastAPI** pour recevoir, via les Webhooks de Meta, les notifications de commentaires d'une Page Facebook.
+## Fonctionnement
 
-Les commentaires reçus (nouveaux, modifiés ou supprimés) sont enregistrés dans un **fichier CSV**, lisible directement avec Excel, LibreOffice ou n'importe quel éditeur de texte.
-
-Il est possible de ne conserver que les commentaires d'une publication précise grâce à la variable `FACEBOOK_POST_ID`.
-
-## 2. Prérequis
-
-Avant de démarrer, assure-toi d'avoir installé :
-
-- Python 3.11 ou supérieur
-- pip
-- ngrok (pour exposer le serveur local à Facebook)
-
-Il te faut aussi une application Meta (type « Business ») liée à ta Page Facebook.
-
-## 3. Structure du projet
-
-```text
-facebook-webhook/
-│
-├── .venv/
-├── data/
-│   └── facebook_comments.csv
-│
-├── main.py            # Création de l'application et démarrage
-├── config.py          # Variables d'environnement et colonnes du CSV
-├── webhook.py         # Routes GET et POST du webhook
-├── extractor.py       # Extraction des commentaires du payload Facebook
-├── storage.py         # Classe CommentStore (lecture/écriture du CSV)
-├── security.py        # Vérification du token et de la signature
-├── utils.py           # Fonctions utilitaires (dates, protection CSV)
-├── .env
-└── requirements.txt
+```
+Facebook ──POST──> webhook.py ──> vérification de la signature (security.py)
+                        │
+                        ├──> dump brut (.dmp)                      storage.py
+                        └──> tâche de fond                         comments.py
+                                ├── extraction des événements      extractor.py
+                                ├── texte, auteur, publication     graph.py
+                                ├── fichier .jsonl (commentaires)  storage.py
+                                └── écriture en base Oracle        db.py + repository.py
 ```
 
-Le dossier `data` et le fichier `facebook_comments.csv` sont créés automatiquement au premier démarrage.
+## Arborescence
 
-## 4. Installation
-
-Ouvre PowerShell dans le répertoire du projet.
-
-### Étape 1 : Créer l'environnement virtuel
-
-```powershell
-py -m venv .venv
+```
+.
+├── test/                  # Tests
+├── token/
+│   ├── check_token.py     # Vérifie le token de Page
+│   └── get_token_api.py   # Obtient un token de Page de longue durée
+├── views/
+│   └── streamlit_app.py   # Consultation de la base
+├── main.py                # Point d'entrée FastAPI
+├── webhook.py             # Routes /webhook/facebook
+├── security.py            # Verify token et signature HMAC SHA-256
+├── extractor.py           # Extraction des événements du payload
+├── comments.py            # Traitement des événements
+├── processor.py           # Traitement par lots (pas encore branché)
+├── graph.py               # Client de l'API Graph
+├── repository.py          # Requêtes SQL
+├── db.py                  # Pool de connexions Oracle
+├── storage.py             # Fichiers .dmp et .jsonl
+├── config.py              # Lecture du .env
+├── utils.py               # Fonctions de date
+├── webhook.sql            # Script SQL
+├── webhook2.sql           # Script SQL
+├── requirements.txt
+└── .env                   # Configuration (à ne pas versionner)
 ```
 
-### Étape 2 : Activer l'environnement virtuel
+## Prérequis
+
+- Python 3.10 ou plus
+- Une base Oracle accessible
+- Oracle Instant Client (mode Thick, nécessaire pour les anciens vérificateurs de mot de passe)
+- Une application Meta et une Page Facebook dont vous êtes administrateur
+- Une URL publique en HTTPS (par exemple avec ngrok en développement)
+
+## Installation
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Si PowerShell bloque l'exécution du script :
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-Puis réactive l'environnement virtuel.
-
-### Étape 3 : Installer les dépendances
-
-```powershell
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
+pip install streamlit pandas   # uniquement pour l'interface de consultation
 ```
 
-## 5. Configuration du fichier .env
+## Base de données
 
-À la racine du projet, crée un fichier `.env` (tu peux copier `.env.example`) :
+Exécutez le script SQL du projet (`webhook.sql` ou `webhook2.sql`) avec l'utilisateur défini dans `DB_USERNAME`. L'application utilise ces tables :
 
-```env
-FACEBOOK_VERIFY_TOKEN=mon_token_de_verification
-FACEBOOK_APP_SECRET=TON_APP_SECRET
+| Table | Colonnes utilisées |
+|---|---|
+| `publication` | `id`, `id_pub`, `source`, `descriptions`, `versions`, `created_at`, `updated_at`, `deleted_at` |
+| `commentaire` | `id`, `publication_id`, `id_com`, `contenu`, `statut`, `created_by`, `updated_by`, `versions`, `created_at`, `updated_at`, `deleted_at` |
+| `reaction` | `id`, `id_commentaire`, `reaction`, `created_by`, `updated_by`, `version`, `created_at`, `updated_at`, `deleted_at` |
 
-# Optionnel
-FACEBOOK_POST_ID=
-COMMENTS_CSV=data/facebook_comments.csv
+Les suppressions sont logiques : la ligne est conservée et `deleted_at` est renseigné.
+
+## Configuration
+
+Créez un fichier `.env` à la racine :
+
+```dotenv
+# Facebook
+FACEBOOK_VERIFY_TOKEN=
+FACEBOOK_APP_SECRET=
+FACEBOOK_PAGE_TOKEN=
+FACEBOOK_APP_ID=
+GRAPH_API_VERSION=v27.0
+
+# Base Oracle
+DB_HOST=
+DB_PORT=1521
+DB_SERVICE_NAME=
+DB_USERNAME=
+DB_PASSWORD=
+DB_POOL_MAX=2
+ORACLE_CLIENT_LIB_DIR="C:\instantclient_19_22"
+
+# Fichiers
+DUMP_FILE=data/facebook_webhook.dmp
+MESSAGES_FILE=data/facebook_comments.jsonl
+FAILED_FILE=data/failed_events.jsonl
+WRITE_JSONL=true
+
+# API Graph
+GRAPH_CONCURRENCY=2
+GRAPH_MAX_PAGES=10
+
+# Autre
+SOURCE_NAME=FACEBOOK
 ```
 
-| Variable | Obligatoire | Description |
+| Variable | Rôle |
+|---|---|
+| `FACEBOOK_VERIFY_TOKEN` | **Obligatoire.** Chaîne de votre choix, à recopier dans la console Meta |
+| `FACEBOOK_APP_SECRET` | **Obligatoire.** Sert à vérifier la signature des requêtes |
+| `FACEBOOK_PAGE_TOKEN` | Token de Page. Sans lui, les textes manquants ne sont pas récupérés |
+| `FACEBOOK_APP_ID` | Utilisé par les scripts du dossier `token/` |
+| `DB_*` | Connexion Oracle. Sans hôte, service, utilisateur ou mot de passe, la base n'est pas alimentée |
+| `DB_URL` | Ancienne alternative à `DB_HOST` / `DB_SERVICE_NAME` (format JDBC accepté) |
+| `ORACLE_CLIENT_LIB_DIR` | Dossier de l'Instant Client |
+| `WRITE_JSONL` | Active le fichier `.jsonl` |
+| `SOURCE_NAME` | Valeur de `publication.source` (20 caractères maximum) |
+
+Les variables `QUEUE_MAX_EVENTS`, `BATCH_MAX_EVENTS`, `BATCH_MAX_WAIT_SECONDS`, `DB_RETRIES`, `REPAIR_INTERVAL_SECONDS` et `REPAIR_BATCH_SIZE` sont lues par `config.py`, mais le serveur ne les utilise pas encore.
+
+## Token de Page
+
+1. Dans l'Explorateur de l'API Graph, générez un token **utilisateur** avec les permissions `pages_show_list`, `pages_read_engagement`, `pages_read_user_content` et `pages_manage_metadata`.
+2. Depuis la racine du projet :
+
+```powershell
+python token\get_token_api.py            # ajouter --visible si le collage échoue
+$env:PYTHONPATH="."
+python token\check_token.py
+```
+
+> `get_token_api.py` contient actuellement un chemin absolu vers le `.env`. Adaptez-le si le projet est déplacé.
+
+## Lancement
+
+```powershell
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+| Méthode | Route | Rôle |
 |---|---|---|
-| `FACEBOOK_VERIFY_TOKEN` | Oui | Token personnel que tu choisis, utilisé pour valider l'URL du webhook. |
-| `FACEBOOK_APP_SECRET` | Oui | App Secret fourni par Meta, utilisé pour vérifier la signature des requêtes. |
-| `FACEBOOK_POST_ID` | Non | Identifiant d'une publication au format `<PAGE_ID>_<POST_ID>`. Si renseigné, seuls les commentaires de cette publication sont enregistrés. Laisse vide pour toutes les publications. |
-| `COMMENTS_CSV` | Non | Chemin du fichier CSV. Par défaut : `data/facebook_comments.csv`. |
+| `GET` | `/health` | État du service |
+| `GET` | `/webhook/facebook` | Vérification de l'URL par Facebook |
+| `POST` | `/webhook/facebook` | Réception des événements |
 
-Si `FACEBOOK_VERIFY_TOKEN` ou `FACEBOOK_APP_SECRET` est absent, l'application refuse de démarrer et affiche la variable manquante.
+## Configuration dans la console Meta
 
-**Important :** ne partage jamais ton App Secret et ne le publie pas sur un dépôt Git (ajoute `.env` à ton `.gitignore`).
+1. Exposez le serveur en HTTPS, par exemple : `ngrok http 8000`.
+2. Dans l'application Meta, ajoutez le produit **Webhooks** et choisissez l'objet **Page**.
+3. URL de rappel : `https://<votre-domaine>/webhook/facebook`. Verify token : la valeur de `FACEBOOK_VERIFY_TOKEN`.
+4. Abonnez-vous au champ **`feed`**.
+5. Abonnez la Page à l'application (`POST /{page-id}/subscribed_apps?subscribed_fields=feed`).
 
-## 6. Démarrer l'application
-
-Dans PowerShell, depuis le dossier du projet :
-
-```powershell
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Ou simplement :
+## Interface de consultation
 
 ```powershell
-python main.py
+streamlit run views/streamlit_app.py
 ```
 
-> L'application doit tourner avec **un seul worker** : l'index des commentaires est gardé en mémoire et n'est pas partagé entre plusieurs processus.
+Elle affiche les compteurs, les publications, les commentaires et la répartition des réactions, avec des filtres.
 
-Le serveur est accessible localement à l'adresse :
+## Dépannage
 
-http://127.0.0.1:8000
-
-Pour vérifier son fonctionnement :
-
-http://127.0.0.1:8000/health
-
-Résultat attendu :
-
-```json
-{
-    "status": "OK",
-    "message": "Facebook Webhook is running"
-}
-```
-
-## 7. Exposer le serveur avec ngrok
-
-Facebook doit pouvoir accéder à ton serveur depuis Internet.
-
-Dans un deuxième terminal PowerShell, exécute :
-
-```powershell
-ngrok http 8000
-```
-
-Ngrok génère une URL HTTPS publique, par exemple :
-
-```text
-https://abc123.ngrok-free.app
-```
-
-L'URL complète de ton webhook est alors :
-
-```text
-https://abc123.ngrok-free.app/webhook/facebook
-```
-
-**Attention :**
-- garde les deux terminaux ouverts pendant les tests ;
-- avec la version gratuite de ngrok, l'URL change à chaque redémarrage : il faut alors la mettre à jour dans Meta.
-
-## 8. Configurer le webhook dans Meta
-
-Dans ton application sur [Meta for Developers](https://developers.facebook.com) :
-
-1. Ouvre **Webhooks** et choisis l'objet **Page**.
-2. Clique sur **S'abonner à cet objet**, puis renseigne :
-   - **URL de rappel** : `https://abc123.ngrok-free.app/webhook/facebook`
-   - **Token de vérification** : la valeur de `FACEBOOK_VERIFY_TOKEN`
-3. Valide : Facebook envoie une requête de vérification, et le serveur doit répondre correctement.
-4. Abonne-toi au champ **`feed`** de l'objet Page.
-5. Vérifie que ta Page est bien abonnée à l'application.
-
-## 9. Vérifier le fonctionnement
-
-Une fois le webhook configuré :
-
-1. Publie une publication sur ta Page Facebook.
-2. Ajoute un commentaire depuis un autre compte.
-3. Vérifie les logs dans PowerShell.
-4. Ouvre le fichier `data/facebook_comments.csv`.
-
-Les commentaires reçus sont enregistrés automatiquement.
-
-## 10. Format du fichier CSV
-
-| Colonne | Description |
+| Symptôme | Piste |
 |---|---|
-| `comment_id` | Identifiant unique du commentaire |
-| `post_id` | Identifiant de la publication |
-| `parent_id` | Identifiant du parent (publication ou commentaire auquel on répond) |
-| `sender_id` | Identifiant de l'auteur |
-| `sender_name` | Nom de l'auteur |
-| `message` | Texte du commentaire |
-| `status` | `active` ou `deleted` |
-| `event_verb` | Dernier événement reçu : `add`, `edited` ou `remove` |
-| `created_time` | Date de création (ISO 8601, UTC) |
-| `updated_at` | Date de dernière mise à jour par le serveur (ISO 8601, UTC) |
+| `403 Verification failed` | Le verify token diffère entre Meta et le `.env` |
+| `401 Invalid Facebook signature` | `FACEBOOK_APP_SECRET` incorrect |
+| Erreur Graph code 190 | Token expiré : en générer un nouveau et redémarrer le serveur |
+| `DPY-3015` | Mode Thick inactif : vérifier `ORACLE_CLIENT_LIB_DIR` |
+| Commentaire sans texte | Vérifier le token de Page et ses permissions |
 
-Comportement à connaître :
+## Limites connues
 
-- Un commentaire modifié est **mis à jour** (pas de doublon).
-- Un commentaire supprimé reste dans le fichier avec `status = deleted`, et son dernier texte est conservé.
-- Le fichier est encodé en UTF-8 avec BOM, pour que les accents s'affichent correctement dans Excel.
-- Un texte commençant par `=`, `+`, `-` ou `@` est préfixé d'une apostrophe pour éviter l'exécution de formules dans Excel.
+- Un échec d'écriture en base est seulement journalisé, sans nouvelle tentative. La requête reste dans le fichier `.dmp`.
 
-## 11. Limites
+## Sécurité
 
-- Le webhook ne reçoit que les **nouveaux événements** après l'abonnement. Les commentaires publiés avant ne sont pas récupérés ; il faut pour cela interroger l'API Graph (`/{post-id}/comments`).
-- Selon les paramètres de confidentialité et les permissions de l'application, certaines informations sur l'auteur (comme le nom) peuvent être absentes.
-
-## 12. Arrêter l'application
-
-Pour arrêter le serveur FastAPI ou ngrok :
-
-```text
-CTRL + C
-```
-
-## 13. Commandes récapitulatives
-
-| Action | Commande |
-|---|---|
-| Créer l'environnement | `py -m venv .venv` |
-| Activer l'environnement | `.\.venv\Scripts\Activate.ps1` |
-| Installer les dépendances | `pip install -r requirements.txt` |
-| Démarrer FastAPI | `uvicorn main:app --reload --host 0.0.0.0 --port 8000` |
-| Démarrer ngrok | `ngrok http 8000` |
+- Ne versionnez ni `.env` ni le dossier `data/` (les dumps contiennent des données personnelles).
+- Ne partagez jamais un token ou l'App Secret.

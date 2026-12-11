@@ -40,6 +40,8 @@ Facebook ──POST──> webhook.py ──> vérification de la signature (sec
 ├── webhook.sql            # Script SQL
 ├── webhook2.sql           # Script SQL
 ├── requirements.txt
+├── install.bat            # Lancement automatisé (Windows)
+├── install.sh             # Lancement automatisé (Linux / WSL)
 ├── Dockerfile             # Image avec Instant Client 19
 ├── docker-compose.yml     # Services webhook et views
 ├── .dockerignore          # Exclut le .env et les données de l'image
@@ -174,6 +176,20 @@ streamlit run views/streamlit_app.py
 
 Elle affiche les compteurs, les publications, les commentaires et la répartition des réactions, avec des filtres.
 
+## Démarrage rapide
+
+Une fois Docker installé et le `.env` créé, à la racine du projet :
+
+```powershell
+.\install.bat      # Windows
+```
+
+```bash
+bash install.sh    # Linux / WSL
+```
+
+Le script construit et démarre les conteneurs, puis teste le webhook et Oracle. Lisez le message Oracle : le script continue même si la connexion échoue.
+
 ## Lancement avec Docker
 
 Docker Engine (par exemple dans WSL 2) avec le plugin Compose suffit, et le `.env` doit être à la racine.
@@ -198,10 +214,41 @@ docker compose exec webhook python3.11 -c "import logging; logging.basicConfig(l
 
 Si la base est dans une VM VirtualBox et reste injoignable depuis WSL (Windows 11 22H2 ou plus), ajoutez `networkingMode=mirrored` sous `[wsl2]` dans `.wslconfig`, puis lancez `wsl --shutdown`.
 
+## ngrok (tests avec Facebook)
+
+Facebook ne peut pas joindre `localhost`. ngrok fournit l'adresse HTTPS publique et **n'est pas inclus dans l'application**. Sur un réseau d'entreprise, demandez d'abord l'accord de l'équipe sécurité. Créez un compte sur ngrok.com pour obtenir un authtoken, puis choisissez une option.
+
+**Option A : installé sur Windows**
+
+```powershell
+winget install ngrok.ngrok
+ngrok config add-authtoken VOTRE_AUTHTOKEN
+ngrok http 8000      # laisser ce terminal ouvert
+```
+
+**Option B : dans Docker.** Ajoutez `NGROK_AUTHTOKEN=` dans le `.env`, et ce service sous `services:` dans `docker-compose.yml` :
+
+```yaml
+  ngrok:
+    image: ngrok/ngrok:latest
+    command: http webhook:8000
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    ports:
+      - "4040:4040"
+    depends_on:
+      - webhook
+    restart: unless-stopped
+```
+
+L'adresse publique et les requêtes reçues sont visibles sur `http://localhost:4040`. L'URL de rappel Meta est `https://<adresse-ngrok>/webhook/facebook`.
+
 ## Dépannage
 
 | Symptôme | Piste |
 |---|---|
+| Aucun `POST` dans les logs | ngrok arrêté, URL de rappel ancienne, champ `feed` ou Page non abonnés |
+| Les commentaires du public n'arrivent pas | Application Meta encore en mode développement |
 | `403 Verification failed` | Le verify token diffère entre Meta et le `.env` |
 | `401 Invalid Facebook signature` | `FACEBOOK_APP_SECRET` incorrect |
 | Erreur Graph code 190 | Token expiré : en générer un nouveau et redémarrer le serveur |

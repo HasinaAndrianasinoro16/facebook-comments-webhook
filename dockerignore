@@ -1,0 +1,9 @@
+.env
+.git
+.venv
+.vscode
+data
+test
+token
+**/__pycache__
+*.pyc

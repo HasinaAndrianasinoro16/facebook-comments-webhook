@@ -21,7 +21,10 @@ logger = logging.getLogger("facebook_webhook")
 # Décommentez et ajustez le chemin si nécessaire.
 # Vous pouvez aussi utiliser la variable d'environnement ORACLE_CLIENT_LIB_DIR.
 import os
-INSTANT_CLIENT_DIR = os.getenv("ORACLE_CLIENT_LIB_DIR", r"C:\Oracle\instantclient_19_29")
+# Sous Linux (Docker), les bibliothèques sont déjà dans le chemin système : on passe None
+INSTANT_CLIENT_DIR = os.getenv("ORACLE_CLIENT_LIB_DIR") or (
+    r"C:\Oracle\instantclient_19_29" if os.name == "nt" else None
+)
 
 try:
     oracledb.init_oracle_client(lib_dir=INSTANT_CLIENT_DIR)

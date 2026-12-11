@@ -40,6 +40,9 @@ Facebook ──POST──> webhook.py ──> vérification de la signature (sec
 ├── webhook.sql            # Script SQL
 ├── webhook2.sql           # Script SQL
 ├── requirements.txt
+├── Dockerfile             # Image avec Instant Client 19
+├── docker-compose.yml     # Services webhook et views
+├── .dockerignore          # Exclut le .env et les données de l'image
 └── .env                   # Configuration (à ne pas versionner)
 ```
 
@@ -52,6 +55,13 @@ Facebook ──POST──> webhook.py ──> vérification de la signature (sec
 - Une URL publique en HTTPS (par exemple avec ngrok en développement)
 
 ## Installation
+
+```powershell
+git clone https://bfm1-cicd.bcm.int/dti-tid-ia/projet-facebook/fbwhook.git
+cd fbwhook
+```
+
+En cas d'erreur de certificat sous Windows : `git -c http.sslBackend=schannel clone <url>`.
 
 ```powershell
 python -m venv .venv
@@ -69,6 +79,8 @@ Exécutez le script SQL du projet (`webhook.sql` ou `webhook2.sql`) avec l'utili
 | `publication` | `id`, `id_pub`, `source`, `descriptions`, `versions`, `created_at`, `updated_at`, `deleted_at` |
 | `commentaire` | `id`, `publication_id`, `id_com`, `contenu`, `statut`, `created_by`, `updated_by`, `versions`, `created_at`, `updated_at`, `deleted_at` |
 | `reaction` | `id`, `id_commentaire`, `reaction`, `created_by`, `updated_by`, `version`, `created_at`, `updated_at`, `deleted_at` |
+
+`updated_at` est renseigné dès la création, puis à chaque modification. Supprimer un commentaire ou une réaction ne supprime pas la publication.
 
 Les suppressions sont logiques : la ligne est conservée et `deleted_at` est renseigné.
 
@@ -91,7 +103,7 @@ DB_SERVICE_NAME=
 DB_USERNAME=
 DB_PASSWORD=
 DB_POOL_MAX=2
-ORACLE_CLIENT_LIB_DIR="C:\instantclient_19_22"
+ORACLE_CLIENT_LIB_DIR=C:\Oracle\instantclient_19_29
 
 # Fichiers
 DUMP_FILE=data/facebook_webhook.dmp
@@ -115,7 +127,7 @@ SOURCE_NAME=FACEBOOK
 | `FACEBOOK_APP_ID` | Utilisé par les scripts du dossier `token/` |
 | `DB_*` | Connexion Oracle. Sans hôte, service, utilisateur ou mot de passe, la base n'est pas alimentée |
 | `DB_URL` | Ancienne alternative à `DB_HOST` / `DB_SERVICE_NAME` (format JDBC accepté) |
-| `ORACLE_CLIENT_LIB_DIR` | Dossier de l'Instant Client |
+| `ORACLE_CLIENT_LIB_DIR` | Dossier de l'Instant Client sous Windows (ignoré sous Linux / Docker) |
 | `WRITE_JSONL` | Active le fichier `.jsonl` |
 | `SOURCE_NAME` | Valeur de `publication.source` (20 caractères maximum) |
 
@@ -162,6 +174,30 @@ streamlit run views/streamlit_app.py
 
 Elle affiche les compteurs, les publications, les commentaires et la répartition des réactions, avec des filtres.
 
+## Lancement avec Docker
+
+Docker Engine (par exemple dans WSL 2) avec le plugin Compose suffit, et le `.env` doit être à la racine.
+
+```bash
+docker compose up -d --build     # construire et démarrer
+docker compose logs -f webhook   # suivre les logs
+docker compose down              # arrêter
+```
+
+- Webhook : `http://localhost:8000/health`
+- Interface Streamlit : `http://localhost:8501` (sans authentification)
+- Les fichiers de données restent dans `./data`.
+
+Le conteneur reçoit les variables du `.env` via `env_file`. Le fichier lui-même ne doit pas être dans l'image : vérifiez que `.dockerignore` (avec le point) contient `.env`.
+
+Tester la connexion Oracle depuis le conteneur :
+
+```bash
+docker compose exec webhook python3.11 -c "import logging; logging.basicConfig(level=logging.INFO); import db; db.check_connection()"
+```
+
+Si la base est dans une VM VirtualBox et reste injoignable depuis WSL (Windows 11 22H2 ou plus), ajoutez `networkingMode=mirrored` sous `[wsl2]` dans `.wslconfig`, puis lancez `wsl --shutdown`.
+
 ## Dépannage
 
 | Symptôme | Piste |
@@ -169,7 +205,7 @@ Elle affiche les compteurs, les publications, les commentaires et la répartitio
 | `403 Verification failed` | Le verify token diffère entre Meta et le `.env` |
 | `401 Invalid Facebook signature` | `FACEBOOK_APP_SECRET` incorrect |
 | Erreur Graph code 190 | Token expiré : en générer un nouveau et redémarrer le serveur |
-| `DPY-3015` | Mode Thick inactif : vérifier `ORACLE_CLIENT_LIB_DIR` |
+| `DPY-3015` | Mode Thick inactif. Windows : vérifier `ORACLE_CLIENT_LIB_DIR`. Docker : vérifier `db.py` et que `.env` est exclu par `.dockerignore`, puis reconstruire |
 | Commentaire sans texte | Vérifier le token de Page et ses permissions |
 
 ## Limites connues

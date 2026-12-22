@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 
-import graph
+import facebook.graph as graph
 from config import SOURCE_NAME
 from utils import to_iso, utc_now_iso
 

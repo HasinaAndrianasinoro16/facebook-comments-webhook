@@ -7,8 +7,8 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 
-from comments import process_comments
-from security import verify_signature, verify_token
+from services.comments import process_comments
+from facebook.security import verify_signature, verify_token
 from storage import dump_raw
 
 router = APIRouter(prefix="/webhook/facebook", tags=["facebook"])

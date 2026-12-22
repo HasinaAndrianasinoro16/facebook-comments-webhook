@@ -1,6 +1,6 @@
 # test_write.py
-from db import connection
-from repository import write_batch
+from db.db import connection
+from db.repository import write_batch
 
 batch = {
     "events": 1,

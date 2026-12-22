@@ -3,10 +3,10 @@ import logging
 from fastapi.concurrency import run_in_threadpool
 
 from config import DB_ENABLED, SOURCE_NAME, WRITE_JSONL
-from db import connection
-from extractor import extract_events
-from graph import fetch_comment, fetch_post
-from repository import write_batch
+from db.db import connection
+from facebook.extractor import extract_events
+from facebook.graph import fetch_comment, fetch_post
+from db.repository import write_batch
 from storage import save_messages
 from utils import to_iso, utc_now_iso
 

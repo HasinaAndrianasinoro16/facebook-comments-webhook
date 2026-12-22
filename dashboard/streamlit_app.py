@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from config import DB_ENABLED, DB_HOST, DB_PORT, DB_SERVICE_NAME, DB_USERNAME, SOURCE_NAME
-from db import connection
+from db.db import connection
 
 st.set_page_config(
     page_title="Facebook Webhook — Base Oracle",

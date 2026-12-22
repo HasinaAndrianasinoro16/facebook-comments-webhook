@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from config import validate_config
 from storage import init_storage
-from webhook import router as webhook_router
+from api.webhook import router as webhook_router
 
 logging.basicConfig(
     level=logging.INFO,

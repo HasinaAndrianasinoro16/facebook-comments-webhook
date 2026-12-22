@@ -166,3 +166,26 @@ async def fetch_post(post_id: str | None) -> dict | None:
         if data is not None:
             logger.warning("Publication %s introuvable dans %s/posts", post_id, page_id)
     return details
+
+async def reply_to_comment(comment_id: str, message: str) -> dict:
+    """Publie une réponse sous un commentaire. Renvoie {'id': ...}."""
+    if not PAGE_ACCESS_TOKEN:
+        raise RuntimeError("FACEBOOK_PAGE_TOKEN absent")
+
+    client, semaphore = _ensure()
+    headers = {"Authorization": f"Bearer {PAGE_ACCESS_TOKEN}"}
+
+    async with semaphore:
+        response = await client.post(
+            f"{GRAPH_URL}/{comment_id}/comments",
+            data={"message": message},
+            headers=headers,
+        )
+
+    data = response.json()
+    if response.status_code != 200 or "error" in data:
+        error = data.get("error", {})
+        raise RuntimeError(
+            f"code={error.get('code')} message={error.get('message')}"
+        )
+    return data

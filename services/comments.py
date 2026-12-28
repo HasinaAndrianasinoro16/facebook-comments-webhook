@@ -2,7 +2,7 @@ import logging
 
 from fastapi.concurrency import run_in_threadpool
 
-from config import DB_ENABLED, SOURCE_NAME, WRITE_JSONL
+from config import DB_ENABLED, SOURCE_NAME, WRITE_JSONL, IGNORED_AUTHORS
 from db.db import connection
 from facebook.extractor import extract_events
 from facebook.graph import fetch_comment, fetch_post
@@ -93,6 +93,18 @@ def _records_to_batch(records: list[dict]) -> dict:
                     "Commentaire %s sans auteur (sender_name=%r, sender_id=%r)",
                     rec.get("comment_id"), rec.get("sender_name"), rec.get("sender_id"),
                 )
+                continue
+            
+            sender_name_clean =(rec.get("sender_name") or "").strip().lower()
+            sender_id_Str = str(rec.get("sender_id") or "").strip().lower()
+            
+            if sender_name_clean in IGNORED_AUTHORS or sender_id_Str in IGNORED_AUTHORS:
+                logger.info(
+                    "Commentaire %s ignorer (auteur exclu : %s /%s)",
+                    rec.get("comment_id"), rec.get("sender_name"), rec.get("sender_id")
+                )
+                continue
+            
             comments.append({
                 "id_com": rec["comment_id"][:100],
                 "id_pub": post_id[:255],

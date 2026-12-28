@@ -28,6 +28,13 @@ APP_SECRET = os.getenv("FACEBOOK_APP_SECRET", "")
 PAGE_ACCESS_TOKEN = os.getenv("FACEBOOK_PAGE_TOKEN", "")
 GRAPH_API_VERSION = os.getenv("GRAPH_API_VERSION", "v27.0")
 
+# Auteurs dont les commentaires ne doivent pas être enregistrés en base
+IGNORED_AUTHORS = {
+    name.strip().lower()
+    for name in os.getenv("IGNORED_AUTHORS", "webhook").split(",")
+    if name.strip()
+}
+
 # --- Base de données Oracle (mêmes variables que l'autre application) ------------------
 DB_HOST = os.getenv("DB_HOST", "").strip()
 DB_PORT = os.getenv("DB_PORT", "1521").strip()

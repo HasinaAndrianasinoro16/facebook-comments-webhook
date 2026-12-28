@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from config import validate_config
 from storage import init_storage
 from api.webhook import router as webhook_router
+from api.reply import router as reply_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Facebook Webhook", lifespan=lifespan)
 app.include_router(webhook_router)
+app.include_router(reply_router)
 
 
 @app.get("/health")

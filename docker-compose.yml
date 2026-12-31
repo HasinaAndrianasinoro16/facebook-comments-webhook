@@ -18,7 +18,7 @@ services:
     env_file: .env
     environment:
       ORACLE_CLIENT_LIB_DIR: ""
-    command: python3.11 -m streamlit run views/streamlit_app.py --server.address=0.0.0.0 --server.port=8501
+    command: python3.11 -m streamlit run dashboard/streamlit_app.py --server.address=0.0.0.0 --server.port=8501
     ports:
       - "8501:8501"
     restart: unless-stopped

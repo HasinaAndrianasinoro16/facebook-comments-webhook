@@ -71,27 +71,6 @@ def load_comments(limit: int = 500) -> pd.DataFrame:
             raise
     return pd.DataFrame()
 
-@st.cache_data(ttl=30)
-def load_reactions(limit: int = 500) -> pd.DataFrame:
-    with connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT r.id, r.reaction, r.created_by, r.updated_by,
-                       c.id_com, p.id_pub, r.version,
-                       r.created_at, r.updated_at, r.deleted_at
-                FROM reaction r
-                JOIN commentaire c ON c.id = r.id_commentaire
-                JOIN publication p ON p.id = c.publication_id
-                ORDER BY r.created_at DESC
-                FETCH FIRST :n ROWS ONLY
-                """,
-                {"n": limit},
-            )
-            rows = cur.fetchall()
-            cols = [d[0].lower() for d in cur.description]
-    return pd.DataFrame(rows, columns=cols)
-
 
 @st.cache_data(ttl=30)
 def load_counts() -> dict:
@@ -101,14 +80,12 @@ def load_counts() -> dict:
             pubs = cur.fetchone()[0]
             cur.execute("SELECT COUNT(*) FROM commentaire")
             coms = cur.fetchone()[0]
-            cur.execute("SELECT COUNT(*) FROM reaction")
-            reacts = cur.fetchone()[0]
-    return {"publications": pubs, "commentaires": coms, "reactions": reacts}
+    return {"publications": pubs, "commentaires": coms}
 
 
 # --------------------------------------------------------------------------- interface
 def main() -> None:
-    st.title("📊 Facebook Webhook — Base Oracle")
+    st.title(" Facebook Webhook — Base Oracle")
 
     # Bandeau de connexion
     if not DB_ENABLED:
@@ -141,17 +118,14 @@ def main() -> None:
         st.error(f"Impossible de lire les compteurs : {exc}")
         st.stop()
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2 = st.columns(2)
     col1.metric("Publications", counts["publications"])
     col2.metric("Commentaires", counts["commentaires"])
-    col3.metric("Réactions", counts["reactions"])
 
     st.divider()
 
     # Onglets
-    tab_pubs, tab_coms, tab_reacts = st.tabs(
-        ["📰 Publications", "💬 Commentaires", "👍 Réactions"]
-    )
+    tab_pubs, tab_coms = st.tabs([" Publications", " Commentaires"])
 
     limit = st.sidebar.slider(
         "Nombre de lignes à afficher (par table)", 10, 2000, 200, step=10
@@ -162,9 +136,6 @@ def main() -> None:
 
     with tab_coms:
         render_comments(limit)
-
-    with tab_reacts:
-        render_reactions(limit)
 
 
 def render_publications(limit: int) -> None:
@@ -274,44 +245,6 @@ def render_comments(limit: int) -> None:
                 height=150,
                 disabled=True,
             )
-
-
-def render_reactions(limit: int) -> None:
-    try:
-        df = load_reactions(limit)
-    except Exception as exc:
-        st.error(f"Erreur de lecture des réactions : {exc}")
-        return
-
-    if df.empty:
-        st.info("Aucune réaction en base.")
-        return
-
-    search = st.text_input("Filtrer par `id_com`, `created_by` ou `reaction`", key="search_react")
-    if search:
-        mask = (
-            df["id_com"].astype(str).str.contains(search, case=False, na=False)
-            | df["created_by"].astype(str).str.contains(search, case=False, na=False)
-            | df["reaction"].astype(str).str.contains(search, case=False, na=False)
-        )
-        df = df[mask]
-
-    only_deleted = st.checkbox("Afficher uniquement les supprimées", key="deleted_react")
-    if only_deleted:
-        df = df[df["deleted_at"].notna()]
-
-    # Répartition par type de réaction
-    st.subheader("Répartition par type")
-    repartition = (
-        df["reaction"].fillna("(aucune)").astype(str).value_counts().reset_index()
-    )
-    repartition.columns = ["réaction", "nombre"]
-    st.bar_chart(repartition.set_index("réaction"))
-
-    df_display = df.copy()
-    df_display["deleted_at"] = df_display["deleted_at"].astype(str)
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
-    st.caption(f"{len(df_display)} ligne(s) affichée(s)")
 
 
 # --------------------------------------------------------------------------- helpers

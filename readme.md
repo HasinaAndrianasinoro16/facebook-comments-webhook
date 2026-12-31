@@ -19,6 +19,19 @@ Facebook ──POST──> webhook.py ──> vérification de la signature (sec
 
 ```
 .
+├── api/
+│   ├── webhook.py         # Routes /webhook/facebook
+│   └── reply.py           # Route POST /api/reply (réponse à un commentaire)
+├── db/
+│   ├── db.py              # Pool de connexions Oracle
+│   └── repository.py      # Requêtes SQL
+├── facebook/
+│   ├── extractor.py       # Extraction des événements du payload
+│   ├── graph.py           # Client de l'API Graph
+│   └── security.py        # Verify token et signature HMAC SHA-256
+├── services/
+│   ├── comments.py        # Traitement des event (enrichissement + écriture)
+│   └── processor.py       # Traitement par lots (pas encore branché)
 ├── test/                  # Tests
 ├── token/
 │   ├── check_token.py     # Vérifie le token de Page
@@ -26,14 +39,6 @@ Facebook ──POST──> webhook.py ──> vérification de la signature (sec
 ├── views/
 │   └── streamlit_app.py   # Consultation de la base
 ├── main.py                # Point d'entrée FastAPI
-├── webhook.py             # Routes /webhook/facebook
-├── security.py            # Verify token et signature HMAC SHA-256
-├── extractor.py           # Extraction des événements du payload
-├── comments.py            # Traitement des événements
-├── processor.py           # Traitement par lots (pas encore branché)
-├── graph.py               # Client de l'API Graph
-├── repository.py          # Requêtes SQL
-├── db.py                  # Pool de connexions Oracle
 ├── storage.py             # Fichiers .dmp et .jsonl
 ├── config.py              # Lecture du .env
 ├── utils.py               # Fonctions de date
@@ -97,6 +102,9 @@ FACEBOOK_APP_SECRET=
 FACEBOOK_PAGE_TOKEN=
 FACEBOOK_APP_ID=
 GRAPH_API_VERSION=v27.0
+
+#ngrok
+NGROK_AUTHTOKEN=
 
 # Base Oracle
 DB_HOST=
